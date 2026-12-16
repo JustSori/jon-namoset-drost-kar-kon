@@ -48,7 +48,7 @@ except ImportError:
 dp = Dispatcher()
 
 user_files = {}
-channel_files = {}  # (chat_id, msg_id) -> info
+channel_files = {}
 broadcast_wait = set()
 user_nav = {}
 processing = set()
@@ -95,18 +95,11 @@ def _migrate(col, ddl):
 _migrate("joined_at", "ALTER TABLE users ADD COLUMN joined_at INTEGER DEFAULT 0")
 _migrate("last_seen", "ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0")
 
-# ---------------- افکت‌ها (تکی، ترند) ----------------
-ORDER = ["slowed", "slowed_reverb", "speedup", "nightcore", "daycore", "phonk",
-         "bass", "reverb", "vapor", "lofi", "8d", "demon"]
+ORDER = ["slowed", "slowed_reverb", "speedup", "nightcore", "daycore", "phonk", "bass", "reverb", "vapor", "lofi", "8d", "demon"]
 
-EFFECT_EMOJI = {"slowed":"🐌","slowed_reverb":"🎧","speedup":"⚡️","nightcore":"🌃","daycore":"☀️",
-                "phonk":"🚗","bass":"🔊","reverb":"🌊","vapor":"💜","lofi":"☕","8d":"🎩","demon":"😈"}
-EFFECT_FA = {"slowed":"Slowed","slowed_reverb":"Slowed + Reverb","speedup":"Speed Up","nightcore":"Nightcore",
-             "daycore":"Daycore","phonk":"Phonk","bass":"Bass Boost","reverb":"Reverb",
-             "vapor":"Vaporwave","lofi":"Lofi","8d":"8D","demon":"Demon"}
-SUFFIX = {"slowed":"slowed","slowed_reverb":"slowed + reverb","speedup":"sped up","nightcore":"nightcore",
-          "daycore":"daycore","phonk":"phonk","bass":"bass boosted","reverb":"reverb",
-          "vapor":"vaporwave","lofi":"lofi","8d":"8d audio","demon":"demon"}
+EFFECT_EMOJI = {"slowed": "🐌", "slowed_reverb": "🎧", "speedup": "⚡️", "nightcore": "🌃", "daycore": "☀️", "phonk": "🚗", "bass": "🔊", "reverb": "🌊", "vapor": "💜", "lofi": "☕", "8d": "🎩", "demon": "😈"}
+EFFECT_FA = {"slowed": "Slowed", "slowed_reverb": "Slowed + Reverb", "speedup": "Speed Up", "nightcore": "Nightcore", "daycore": "Daycore", "phonk": "Phonk", "bass": "Bass Boost", "reverb": "Reverb", "vapor": "Vaporwave", "lofi": "Lofi", "8d": "8D", "demon": "Demon"}
+SUFFIX = {"slowed": "slowed", "slowed_reverb": "slowed + reverb", "speedup": "sped up", "nightcore": "nightcore", "daycore": "daycore", "phonk": "phonk", "bass": "bass boosted", "reverb": "reverb", "vapor": "vaporwave", "lofi": "lofi", "8d": "8d audio", "demon": "demon"}
 
 PARTS = {
     "slowed": "asetrate=44100*0.85,aresample=44100",
@@ -122,8 +115,8 @@ PARTS = {
     "8d": "aformat=channel_layouts=stereo,apulsator=hz=0.12",
     "demon": "asetrate=44100*0.65,aresample=44100,bass=g=10:f=100:w=0.8",
 }
-SPEED_FACTOR = {"slowed":1/0.85,"slowed_reverb":1/0.85,"speedup":1/1.25,"nightcore":1/1.30,
-                "daycore":1/0.75,"phonk":1/0.9,"vapor":1/0.7,"demon":1/0.65}
+
+SPEED_FACTOR = {"slowed": 1/0.85, "slowed_reverb": 1/0.85, "speedup": 1/1.25, "nightcore": 1/1.30, "daycore": 1/0.75, "phonk": 1/0.9, "vapor": 1/0.7, "demon": 1/0.65}
 
 def eff_list(key):
     return [e for e in (key or "").split("+") if e]
@@ -153,7 +146,6 @@ def day_start_ts():
     d = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     return int(d.timestamp())
 
-# ---------------- دیتابیس ----------------
 def touch_user(uid):
     try:
         with DB_LOCK:
@@ -239,14 +231,11 @@ def get_effect_stats():
         cur.execute("SELECT effect, count FROM effect_stats ORDER BY count DESC")
         return cur.fetchall()
 
-def inc_usage(effects):
-    if isinstance(effects, str):
-        effects = [effects]
+def inc_usage(effect):
     with DB_LOCK:
         cur.execute("UPDATE stats SET value=value+1 WHERE key='processed'")
-        for e in effects:
-            cur.execute("INSERT OR IGNORE INTO effect_stats (effect, count) VALUES (?,0)", (e,))
-            cur.execute("UPDATE effect_stats SET count=count+1 WHERE effect=?", (e,))
+        cur.execute("INSERT OR IGNORE INTO effect_stats (effect, count) VALUES (?,0)", (effect,))
+        cur.execute("UPDATE effect_stats SET count=count+1 WHERE effect=?", (effect,))
         con.commit()
 
 def add_history(user_id, info):
@@ -408,7 +397,6 @@ def format_users_text(rows, offset, total):
         lines.append(f"{i}. <b>{esc(name) or '—'}</b> | {un}\n🆔 <code>{uid}</code>\n🕒 {dt} ({time_ago(last)})")
     return box("👥 کاربران اخیر", f"👤 کل: {total}\n\n" + "\n\n".join(lines))
 
-# ---------------- ابزارها ----------------
 def is_private(m):
     return m.chat.type == "private"
 
@@ -487,7 +475,6 @@ def build_names(info, effect):
     safe = re.sub(r'[\\/:*?"<>|]', "", orig) or "music"
     return f"{orig} {suffix}", info.get("performer") or orig, f"{safe} {suffix}.mp3"
 
-# ---------------- کیبوردها (تکی) ----------------
 def get_start_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="👤 پروفایل من", callback_data="show_profile")],
@@ -603,7 +590,6 @@ def format_daily_text():
         t = "هنوز فعالیتی ثبت نشده."
     return box("📅 آمار امروز", f"🆕 کاربران جدید: {nu}\n🎶 آهنگ امروز: {songs}\n🎧 خروجی امروز: {made}\n🔥 کاربران فعال: {active}", f"⭐ تاپ امروز:\n{t}")
 
-# ---------------- ffmpeg (فقط نسخه کامل) ----------------
 def ok_file(p):
     return bool(p) and os.path.exists(p) and os.path.getsize(p) > 0
 
@@ -656,7 +642,7 @@ async def make_thumb(info, tag, in_path=None):
 async def animate_progress(message: types.Message, effect, stop_event: asyncio.Event):
     emoji = EFFECT_EMOJI.get(effect, "🎧")
     fa = EFFECT_FA.get(effect, effect)
-    spinners = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
+    spinners = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     i = 0
     total = 12
     while not stop_event.is_set():
@@ -762,7 +748,6 @@ async def run_effect_full(chat_id, clicker_id, status_msg, info, effect, who="",
                 os.path.join(TMP_DIR, f"thumb_embed_{tag}.jpg"),
                 os.path.join(TMP_DIR, f"thumb_{tag}.jpg"))
 
-# ---------------- نمایش ----------------
 async def send_profile(user_id, chat_id):
     txt = build_profile_text(get_user_profile(user_id), user_id)
     await clear_nav(chat_id, user_id)
@@ -852,7 +837,6 @@ async def run_broadcast(admin_id, text=None, copy_msg=None):
     except Exception:
         await bot.send_message(admin_id, done, parse_mode=None)
 
-# ---------------- کامندها ----------------
 async def group_redirect(m: types.Message, text=None):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🎧 باز کردن بات در پی‌وی", url=f"https://t.me/{BOT_USERNAME}?start=1")]
@@ -882,7 +866,7 @@ async def cmd_start(m: types.Message):
 
 HELP_TEXT = box("📖 راهنما",
                 "1️⃣ یک موزیک بفرست (پی‌وی، گروه یا کانال)\n2️⃣ روی یکی از افکت‌ها بزن (تکی)\n3️⃣ نسخه کامل را تحویل بگیر",
-                "📌 کامندها:\n/start شروع\n/profile پروفایل\n/mysongs آهنگ‌های من\n/favs علاقه‌مندی‌ها\n/effects افکت‌ها\n/fx (ریپلای روی آهنگ) در گروه\n/cancel لغو پردازش\n/help راهنما\n\n💡 بات را در کانال ادمین کن تا زیر پست‌ها دکمه افکت بیاید.")
+                "📌 کامندها:\n/start شروع\n/profile پروفایل\n/mysongs آهنگ‌های من\n/favs علاقه‌مندی‌ها\n/effects افکت‌ها\n/fx (ریپلای روی آهنگ) در گروه\n/cancel لغو پردازش\n/help راهنما")
 
 @dp.message(Command("help"))
 async def cmd_help(m: types.Message):
@@ -974,7 +958,6 @@ async def cmd_fx(m: types.Message):
         return
     await handle_music(m, src, quiet=False)
 
-# ---------------- ادمین ----------------
 @dp.message(Command("today"))
 async def cmd_today(m: types.Message):
     if is_admin(m.from_user.id):
@@ -1114,7 +1097,6 @@ async def cmd_banlist(m: types.Message):
     txt = "\n".join([f"⛔ <code>{u}</code> — {esc(r) or '—'}" for u, r in rows])
     await m.answer(box("⛔ لیست بن", txt))
 
-# ---------------- دریافت موزیک ----------------
 def extract_file(m: types.Message):
     if m.audio:
         f = m.audio
@@ -1192,6 +1174,12 @@ async def handle_channel_music(post: types.Message):
     info = {"file_id": file_id, "title": title, "performer": performer, "file_name": file_name,
             "thumb_id": thumb_id, "duration": duration, "hid": None}
     channel_files[(post.chat.id, post.message_id)] = info
+    if len(channel_files) > 200:
+        try:
+            oldest = next(iter(channel_files))
+            channel_files.pop(oldest, None)
+        except Exception:
+            pass
     text, kb = menu_payload_channel(post.chat.id, post.message_id)
     try:
         await post.reply(text, reply_markup=kb)
@@ -1205,7 +1193,6 @@ async def handle_channel_music(post: types.Message):
 async def on_music(m: types.Message):
     if m.from_user is None or m.from_user.is_bot:
         return
-    # ادمین در حالت برادکست
     if is_private(m) and m.from_user.id in broadcast_wait and is_admin(m.from_user.id):
         broadcast_wait.discard(m.from_user.id)
         t = asyncio.create_task(run_broadcast(m.from_user.id, copy_msg=m))
@@ -1214,7 +1201,6 @@ async def on_music(m: types.Message):
         return
     private = is_private(m)
     if not private and not GROUP_AUTO:
-        # فقط با /fx
         return
     await handle_music(m, m, quiet=not private)
 
@@ -1243,7 +1229,6 @@ async def on_text(m: types.Message):
     touch_user(m.from_user.id)
     await m.answer(box("🎧", "یک فایل موزیک بفرست تا شروع کنیم."), reply_markup=get_start_keyboard())
 
-# ---------------- اینلاین ----------------
 @dp.inline_query()
 async def on_inline(q: types.InlineQuery):
     uid = q.from_user.id
@@ -1266,7 +1251,6 @@ async def on_inline(q: types.InlineQuery):
             reply_markup=kb))
     await q.answer(results, cache_time=0, is_personal=True)
 
-# ---------------- کال‌بک‌ها ----------------
 async def check_user_personal(c: types.CallbackQuery, owner):
     uid = c.from_user.id
     if uid != owner:
@@ -1314,7 +1298,6 @@ async def cb_fx_single(c: types.CallbackQuery):
     who = esc(c.from_user.first_name) if c.message.chat.type != "private" else ""
     await run_effect_full(c.message.chat.id, owner, status, info, eff, who=who,
                           hist_id=info.get("hid"), after_kb=back_kb_personal(owner))
-    # بعد از ارسال، منو را دوباره نشان بده برای افکت بعدی
     try:
         text2, kb2 = menu_payload_personal(owner)
         await bot.send_message(c.message.chat.id, text2, reply_markup=kb2)
@@ -1351,7 +1334,6 @@ async def cb_channel_fx(c: types.CallbackQuery):
     if clicker in processing:
         await c.answer("⏳ صبر کن پردازش قبلی‌ات تموم بشه.", show_alert=True)
         return
-    # یوزر کانال را ثبت کن برای آمار
     try:
         if c.from_user and not c.from_user.is_bot:
             add_user(c.from_user)
@@ -1359,6 +1341,282 @@ async def cb_channel_fx(c: types.CallbackQuery):
     except Exception:
         pass
     await c.answer("⏳ دارم می‌سازم...")
-    status = await c.message.answer(box(f"{EFFECT_EMOJI[eff]} شروع پردازش", f"🎛 {EFFECT_FA[eff]}"))
+    try:
+        status = await bot.send_message(chat_id, box(f"{EFFECT_EMOJI[eff]} شروع پردازش", f"🎛 {EFFECT_FA[eff]}"))
+    except Exception:
+        status = await c.message.answer(box(f"{EFFECT_EMOJI[eff]} شروع پردازش", f"🎛 {EFFECT_FA[eff]}"))
     who = esc(c.from_user.first_name) if c.from_user else ""
-    # در
+    after_kb = effects_kb_channel(chat_id, msg_id)
+    await run_effect_full(chat_id, clicker, status, info, eff, who=who, hist_id=None, after_kb=after_kb)
+
+@dp.callback_query(F.data.startswith("cx:"))
+async def cb_cx(c: types.CallbackQuery):
+    try:
+        owner = int(c.data.split(":")[1])
+    except Exception:
+        await c.answer()
+        return
+    if c.from_user.id != owner:
+        await c.answer("🚫 برای شما نیست.", show_alert=True)
+        return
+    await try_delete(c.message.chat.id, c.message.message_id)
+    await c.answer("انصراف داده شد ❌")
+
+@dp.callback_query(F.data.startswith("menu:"))
+async def cb_menu(c: types.CallbackQuery):
+    try:
+        owner = int(c.data.split(":")[1])
+    except Exception:
+        await c.answer()
+        return
+    if not await check_user_personal(c, owner):
+        return
+    if not ensure_file(owner):
+        await c.answer("اول یک موزیک بفرست 🎧", show_alert=True)
+        return
+    await show(c, *menu_payload_personal(owner))
+    await c.answer()
+
+@dp.callback_query(F.data.startswith("new:"))
+async def cb_new(c: types.CallbackQuery):
+    try:
+        owner = int(c.data.split(":")[1])
+    except Exception:
+        await c.answer()
+        return
+    if c.from_user.id != owner:
+        await c.answer("🚫 برای شما نیست.", show_alert=True)
+        return
+    hint = "یک فایل موزیک جدید بفرست." if c.message.chat.type == "private" else "یک آهنگ جدید بفرست یا روی آهنگ ریپلای کن و <code>/fx</code> بزن."
+    await show(c, box("🎧 فایل جدید", hint))
+    await c.answer()
+
+@dp.callback_query(F.data == "show_help")
+async def cb_help(c: types.CallbackQuery):
+    await show(c, HELP_TEXT)
+    await c.answer()
+
+@dp.callback_query(F.data == "show_profile")
+async def cb_profile(c: types.CallbackQuery):
+    if is_banned(c.from_user.id):
+        await c.answer("⛔ بن شده‌اید.", show_alert=True)
+        return
+    add_user(c.from_user)
+    await try_delete(c.message.chat.id, c.message.message_id)
+    await send_profile(c.from_user.id, c.message.chat.id)
+    await c.answer()
+
+@dp.callback_query(F.data == "show_effects")
+async def cb_show_fx(c: types.CallbackQuery):
+    if is_banned(c.from_user.id):
+        await c.answer("⛔ بن شده‌اید.", show_alert=True)
+        return
+    uid = c.from_user.id
+    if not ensure_file(uid):
+        await c.answer("اول یک موزیک بفرست 🎧", show_alert=True)
+        return
+    await show(c, *menu_payload_personal(uid))
+    await c.answer()
+
+@dp.callback_query(F.data == "show_history")
+async def cb_history(c: types.CallbackQuery):
+    await try_delete(c.message.chat.id, c.message.message_id)
+    await send_history(c.from_user.id, c.message.chat.id)
+    await c.answer()
+
+@dp.callback_query(F.data == "show_favs")
+async def cb_favs(c: types.CallbackQuery):
+    await try_delete(c.message.chat.id, c.message.message_id)
+    await send_favs(c.from_user.id, c.message.chat.id)
+    await c.answer()
+
+@dp.callback_query(F.data == "cancel_action")
+async def cb_cancel(c: types.CallbackQuery):
+    try:
+        await c.message.delete()
+    except Exception:
+        pass
+    await c.answer("انصراف داده شد ❌")
+
+@dp.callback_query(F.data.startswith("fav_"))
+async def cb_fav(c: types.CallbackQuery):
+    try:
+        hid = int(c.data.split("_")[1])
+    except Exception:
+        await c.answer()
+        return
+    if not get_history_row(hid, c.from_user.id):
+        await c.answer()
+        return
+    added = toggle_fav(c.from_user.id, hid)
+    await c.answer("❤️ به علاقه‌مندی‌ها اضافه شد." if added else "🤍 از علاقه‌مندی‌ها حذف شد.")
+    try:
+        rows = get_history(c.from_user.id)
+        if rows:
+            await c.message.edit_reply_markup(reply_markup=build_history_keyboard(rows, c.from_user.id))
+    except Exception:
+        pass
+
+@dp.callback_query(F.data.startswith("hist_"))
+async def cb_hist(c: types.CallbackQuery):
+    if is_banned(c.from_user.id):
+        await c.answer("⛔ بن شده‌اید.", show_alert=True)
+        return
+    try:
+        hid = int(c.data.split("_")[1])
+    except Exception:
+        await c.answer()
+        return
+    uid = c.from_user.id
+    touch_user(uid)
+    row = get_history_row(hid, uid)
+    if not row:
+        await c.answer()
+        return
+    fid, track, perf, fn, th, dur = row
+    user_files[uid] = {"file_id": fid, "title": track, "performer": perf, "file_name": fn or "music.mp3",
+                       "thumb_id": th or None, "duration": dur or 0, "hid": hid}
+    await show(c, *menu_payload_personal(uid))
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_stats")
+async def cb_astats(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    total, starts, proc = get_stats()
+    await c.message.answer(box("📊 آمار کلی", f"👥 کاربران: {total}\n🚀 استارت‌ها: {starts}\n🎧 پردازش‌ها: {proc}"))
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_daily")
+async def cb_adaily(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    await c.message.answer(format_daily_text())
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_effects")
+async def cb_aeffects(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    rows = get_effect_stats()
+    if not rows:
+        await c.message.answer(box("🎯 تحلیل افکت‌ها", "هنوز افکتی استفاده نشده."))
+    else:
+        txt = "\n".join([f"{EFFECT_EMOJI.get(e, '🎧')} {EFFECT_FA.get(e, e)}: {cnt}" for e, cnt in rows])
+        await c.message.answer(box("🎯 تحلیل افکت‌ها", txt))
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_bans")
+async def cb_abans(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    rows = get_bans()
+    if not rows:
+        await c.message.answer(box("⛔ لیست بن", "خالیه."))
+    else:
+        txt = "\n".join([f"⛔ <code>{u}</code> — {esc(r) or '—'}" for u, r in rows])
+        await c.message.answer(box("⛔ لیست بن", txt, "برای آنبن: <code>/unban آیدی</code>"))
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_broadcast")
+async def cb_abroad(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    broadcast_wait.add(c.from_user.id)
+    await c.message.answer(box("📣 پیام همگانی", "پیام را بفرست (متن یا فایل):"), reply_markup=get_cancel_keyboard())
+    await c.answer()
+
+@dp.callback_query(F.data == "cancel_broadcast")
+async def cb_cancelb(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        await c.answer()
+        return
+    broadcast_wait.discard(c.from_user.id)
+    broadcast_cancel.add(c.from_user.id)
+    t = broadcast_tasks.get(c.from_user.id)
+    if t and not t.done():
+        t.cancel()
+    await c.message.answer(box("❌ برادکست", "لغو شد."))
+    await c.answer()
+
+@dp.callback_query(F.data.startswith("admin_users_"))
+async def cb_ausers(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        await c.answer()
+        return
+    try:
+        offset = int(c.data.split("_")[-1])
+    except Exception:
+        offset = 0
+    await send_recent_users(c.message.chat.id, offset)
+    await c.answer()
+
+@dp.callback_query(F.data == "admin_active")
+async def cb_aactive(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    rows = get_active_today(50)
+    if not rows:
+        await c.message.answer(box("🔥 فعال‌های امروز", "امروز فعالیتی نبوده."))
+    else:
+        lines = [f"• <b>{esc(n) or '—'}</b> | @{esc(u) or '—'} | <code>{uid}</code>" for uid, u, n, l in rows]
+        await c.message.answer(box("🔥 فعال‌های امروز", f"تعداد: {len(rows)}\n\n" + "\n".join(lines)))
+    await c.answer()
+
+@dp.callback_query(F.data.startswith("banu_"))
+async def cb_banu(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    uid = int(c.data.split("_")[1])
+    ban_user(uid, "بن از لیست")
+    await c.answer(f"کاربر {uid} بن شد ⛔")
+
+@dp.callback_query(F.data.startswith("unbanu_"))
+async def cb_unbanu(c: types.CallbackQuery):
+    if not is_admin(c.from_user.id):
+        return
+    uid = int(c.data.split("_")[1])
+    unban_user(uid)
+    await c.answer(f"کاربر {uid} آنبن شد ✅")
+
+async def handle_health(request):
+    return web.Response(text="OK")
+
+async def start_web():
+    port = int(os.getenv("PORT", "8080"))
+    app = web.Application()
+    app.router.add_get("/", handle_health)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+
+async def setup_commands():
+    await bot.set_my_commands([
+        BotCommand(command="start", description="🎧 شروع"),
+        BotCommand(command="fx", description="🎛 افکت روی آهنگ (ریپلای)"),
+        BotCommand(command="profile", description="👤 پروفایل من"),
+        BotCommand(command="mysongs", description="🎶 آهنگ‌های من"),
+        BotCommand(command="favs", description="❤️ علاقه‌مندی‌ها"),
+        BotCommand(command="effects", description="🎚 افکت‌ها"),
+        BotCommand(command="cancel", description="❌ لغو پردازش"),
+        BotCommand(command="help", description="📖 راهنما"),
+    ])
+
+async def main():
+    global BOT_USERNAME
+    cleanup_old_tmp(1)
+    try:
+        await start_web()
+    except Exception:
+        pass
+    try:
+        await setup_commands()
+    except Exception:
+        pass
+    BOT_USERNAME = (await bot.get_me()).username or ""
+    print("Bot started...", flush=True)
+    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+
+if __name__ == "__main__":
+    asyncio.run(main())
